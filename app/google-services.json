@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "749486825",
+    "project_id": "tien-6ab9a",
+    "storage_bucket": "tien-6ab9a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:749486825:android:44377cc1e980d3cfb06678",
+        "android_client_info": {
+          "package_name": "com.autoshop"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "749486825-ev4178j99fdoki48l4jbk80o7uiigv1c.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCpR07zGDQoj4jqr3YC4nUzuVPW0DsVTbw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "749486825-ev4178j99fdoki48l4jbk80o7uiigv1c.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:749486825:android:586481e472c473a2b06678",
+        "android_client_info": {
+          "package_name": "com.kanyideveloper.savingszetu"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "749486825-ev4178j99fdoki48l4jbk80o7uiigv1c.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCpR07zGDQoj4jqr3YC4nUzuVPW0DsVTbw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "749486825-ev4178j99fdoki48l4jbk80o7uiigv1c.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

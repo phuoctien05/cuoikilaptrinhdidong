@@ -1,0 +1,195 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
+    }
+
+    function hasRole(role) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+
+    function canManageOrders() {
+      return isAdmin() || hasRole("order_staff");
+    }
+
+    function canSupportCustomers() {
+      return isAdmin() || hasRole("customer_support");
+    }
+
+    function validAddress(address) {
+      return address is map
+        && address.keys().hasOnly(["line", "ward", "district", "city"])
+        && address.keys().hasAll(["line", "ward", "district", "city"])
+        && address.line is string
+        && address.ward is string
+        && address.district is string
+        && address.city is string;
+    }
+
+    match /users/{userId} {
+      allow create: if isOwner(userId)
+        && request.resource.data.keys().hasOnly([
+          "fullName", "email", "phone", "address", "role", "createdAt"
+        ])
+        && request.resource.data.keys().hasAll([
+          "fullName", "email", "phone", "address", "role", "createdAt"
+        ])
+        && request.resource.data.fullName is string
+        && request.resource.data.email is string
+        && request.resource.data.phone is string
+        && validAddress(request.resource.data.address)
+        && request.resource.data.role == "customer"
+        && request.resource.data.createdAt is timestamp;
+
+      allow get: if isOwner(userId) || isAdmin()
+        || (hasRole("customer_support") && resource.data.role == "customer");
+      allow list: if isAdmin()
+        || (hasRole("customer_support") && resource.data.role == "customer");
+
+      allow update: if (
+        isOwner(userId)
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.email == resource.data.email
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["fullName", "phone", "address"])
+          && request.resource.data.fullName is string
+          && request.resource.data.phone is string
+          && validAddress(request.resource.data.address)
+      ) || (
+        isAdmin()
+          && resource.data.role != "admin"
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role"])
+          && request.resource.data.role in [
+            "customer", "order_staff", "inventory_staff", "customer_support"
+          ]
+      );
+
+      allow delete: if false;
+    }
+
+    function validProduct(data) {
+      return data.keys().hasOnly([
+          "name", "description", "price", "imageUrl", "categoryId",
+          "stock", "brand", "isActive", "isFeatured", "createdAt", "updatedAt",
+          "imageUrls", "originalPrice", "specifications", "soldCount",
+          "vehicleFitments"
+        ])
+        && data.keys().hasAll([
+          "name", "description", "price", "imageUrl", "categoryId",
+          "stock", "brand", "isActive", "createdAt", "updatedAt"
+        ])
+        && data.name is string
+        && data.name.size() > 0
+        && data.description is string
+        && data.price is int
+        && data.price >= 0
+        && data.imageUrl is string
+        && data.categoryId is string
+        && data.stock is int
+        && data.stock >= 0
+        && data.brand is string
+        && data.isActive is bool
+        && (!data.keys().hasAny(["isFeatured"]) || data.isFeatured is bool)
+        && (!data.keys().hasAny(["imageUrls"])
+          || (data.imageUrls is list
+            && data.imageUrls.size() > 0
+            && data.imageUrls.size() <= 5))
+        && (!data.keys().hasAny(["originalPrice"])
+          || (data.originalPrice is int && data.originalPrice > data.price))
+        && (!data.keys().hasAny(["specifications"]) || data.specifications is map)
+        && (!data.keys().hasAny(["soldCount"])
+          || (data.soldCount is int && data.soldCount >= 0))
+        && (!data.keys().hasAny(["vehicleFitments"])
+          || (data.vehicleFitments is list && data.vehicleFitments.size() <= 50))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /products/{productId} {
+      allow get, list: if isAdmin() || hasRole("inventory_staff")
+        || resource.data.isActive == true;
+      allow create: if isAdmin() && validProduct(request.resource.data);
+      allow update: if (
+        isAdmin()
+          && validProduct(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt
+      ) || (
+        hasRole("inventory_staff")
+          && validProduct(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["stock", "updatedAt"])
+      );
+      allow delete: if false;
+    }
+
+    function validCategory(data) {
+      return data.keys().hasOnly(["name", "description", "imageUrl", "isActive"])
+        && data.keys().hasAll(["name", "description", "imageUrl", "isActive"])
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 80
+        && data.description is string
+        && data.imageUrl is string
+        && data.isActive is bool;
+    }
+
+    match /categories/{categoryId} {
+      allow get, list: if isAdmin() || resource.data.isActive == true;
+      allow create: if isAdmin() && validCategory(request.resource.data);
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /carts/{userId}/items/{productId} {
+      allow get, list: if isOwner(userId);
+
+      allow create, update: if isOwner(userId)
+        && request.resource.data.keys().hasOnly(["quantity", "updatedAt"])
+        && request.resource.data.keys().hasAll(["quantity", "updatedAt"])
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity > 0
+        && request.resource.data.quantity <= 99
+        && request.resource.data.updatedAt == request.time
+        && exists(/databases/$(database)/documents/products/$(productId))
+        && get(/databases/$(database)/documents/products/$(productId)).data.isActive == true
+        && get(/databases/$(database)/documents/products/$(productId)).data.stock
+          >= request.resource.data.quantity;
+
+      allow delete: if isOwner(userId);
+    }
+
+    match /orders/{orderId} {
+      allow get, list: if canManageOrders() || canSupportCustomers()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create, update, delete: if false;
+
+      match /statusHistory/{historyId} {
+        allow get, list: if canManageOrders() || canSupportCustomers()
+          || (signedIn()
+            && get(/databases/$(database)/documents/orders/$(orderId)).data.userId
+              == request.auth.uid);
+        allow create, update, delete: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
